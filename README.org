@@ -12,8 +12,10 @@
 
 * Table of Contents
 - [[#description][Description]]
+- [[#requirements][Requirements]]
 - [[#install][Install]]
 - [[#usage][Usage]]
+- [[#development][Development]]
 - [[#information][Information]]
   - [[#community][Community]]
   - [[#contribution][Contribution]]
@@ -26,7 +28,7 @@ Simple calculator implemented in Python.
 =CAY= comes from CAlculator in pYthon.
 
 * Requirements
-- Python 3.10 (Currently, I use Python 3.10.0.rc1)
+- Python 3.11 or later
 
 * Install
 You can install =cay= via =pip=.
@@ -38,44 +40,61 @@ pip install cay
 
 ** Virtualenv Python
 #+begin_src sh
-virtualenv -p 3.10 .venv
+python3 -m venv .venv
 . .venv/bin/activate
 pip install cay
 #+end_src
 
 * Usage
-Type =cay= to invoke cay interpreter.
+Run =cay= with no arguments to start the interactive calculator. It shows the
+calculation steps and the result. A blank line is ignored; press Ctrl-D to
+exit or Ctrl-C to interrupt.
 
-#+begin_src sh
+#+begin_src text
 $ cay
 cay> 1+2
- input>     1 + 2 
- converted> 1 2 + 
- processing... 
- processing... 1 
- processing... 1 2 
- processing... 1 2 + 
+ input>     1 + 2
+ converted> 1 2 +
+ processing...
+ processing... 1
+ processing... 1 2
+ processing... 1 2 +
 3
 #+end_src
 
+To get just the result, pass a single quoted expression. Use =--= before an
+expression that starts with =-= so it isn't interpreted as an option.
+Invalid expressions write an error to standard error and exit with status 1.
+
+#+begin_src text
+$ cay '(1.5+2)*4'
+14.0
+$ cay -- '-2^2'
+-4
+#+end_src
+
+Expressions support integers, decimal numbers and scientific notation such
+as =1.5e-2=. Use parentheses to group terms. Operators, from highest to
+lowest precedence, are:
+
+- =^= (exponentiation, evaluated right to left)
+- Prefix =+= and =-= (so =-2^2= is =-(2^2)=, and =2^-3= is =0.125=)
+- =*= and =/=
+- =+=, =-=, and =mod= (evaluated left to right, as before)
+
 * Development
 This project uses [[https://github.com/python-poetry/poetry][Poetry]].
+
 #+begin_src sh
-$ poetry shell
-$ poetry install && cay
-cay> 4^2
- input>     4 ^ 2 
- converted> 4 2 ^ 
- processing... 
- processing... 4 
- processing... 4 2 
- processing... 4 2 ^ 
-16 
+poetry install
+poetry run cay '4^2'
+make test
+make lint
 #+end_src
 
 * Information
 ** Reference
-This calculator implemented [[https://en.wikipedia.org/wiki/Shunting-yard_algorithm][Shunting-yard algorithm]].
+This calculator uses the [[https://en.wikipedia.org/wiki/Shunting-yard_algorithm][Shunting-yard algorithm]].
 
 ** Community
 All feedback and suggestions are welcome!
@@ -84,14 +103,10 @@ You can use github issues, but you can also use [[https://conao3-support.slack.c
 if you want a more casual conversation.
 
 ** Contribution
-We welcome PR!
+Pull requests are welcome!
 
 ** License
-#+begin_example
-  MIT License
-  Copyright (c) Naoya Yamashita - https://conao3.com
-  https://github.com/conao3/cay/blob/master/LICENSE
-#+end_example
+Licensed under the [[file:LICENSE][Apache License, Version 2.0]].
 
 ** Author
 - Naoya Yamashita ([[https://github.com/conao3][conao3]])

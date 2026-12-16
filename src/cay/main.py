@@ -3,8 +3,8 @@
 import enum
 import operator as op
 import re
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Callable, List, Optional
 
 
 class TokenType(enum.Enum):
@@ -16,6 +16,7 @@ class TokenType(enum.Enum):
     function = enum.auto()
     rparen = enum.auto()
     lparen = enum.auto()
+    unary = enum.auto()
 
 
 class ConnectivityType(enum.Enum):
@@ -27,7 +28,7 @@ class ConnectivityType(enum.Enum):
 class Token:
     """Cay Token."""
 
-    val: str
+    val: str | int | float
     type: TokenType
 
 
@@ -47,18 +48,23 @@ global_op = {
     "mod": Op(cell=op.mod, priority=2, connectivity=ConnectivityType.left),
 }
 
+_TOKEN = re.compile(r"(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[^\W\d]+|[^\s,]")
+_UNARY_OPS = {"+": op.pos, "-": op.neg}
+_UNARY_PRIORITY = 3.5  # Lower than power, higher than multiplication.
 
-def print_tokens(exps: List[Token], prefix: str = None):
+
+def print_tokens(exps: list[Token], prefix: str | None = None) -> None:
     if prefix:
         print(prefix, end="")
 
     for exp in exps:
-        print(exp.val, end=" ")
+        value = f"u{exp.val}" if exp.type == TokenType.unary else exp.val
+        print(value, end=" ")
 
     print("")
 
 
-def tokenize(arg: str) -> List[str]:
+def tokenize(arg: str) -> list[str]:
     """
     Tokenize.
 
@@ -67,11 +73,14 @@ def tokenize(arg: str) -> List[str]:
 
     >>> tokenize("(1 + 2) * 3")
     ['(', '1', '+', '2', ')', '*', '3']
+
+    >>> tokenize("1.5e-2*-3")
+    ['1.5e-2', '*', '-', '3']
     """
-    return re.sub("([0-9]+)", r" \1 ", arg).replace("(", " ( ").replace(")", " ) ").replace(",", " ").split()
+    return _TOKEN.findall(arg)
 
 
-def parse(exps: List[str]) -> List[Token]:
+def parse(exps: list[str]) -> list[Token]:
     """
     Parse.
 
@@ -82,133 +91,141 @@ def parse(exps: List[str]) -> List[Token]:
     """
     res = []
     for exp in exps:
-        try:
-            exp = int(exp)
-        except ValueError:
-            try:
-                exp = float(exp)
-            except ValueError:
-                exp = exp
-
         match exp:
             case "(":
-                res.append(Token(val="(", type=TokenType.lparen))
+                token = Token(exp, TokenType.lparen)
             case ")":
-                res.append(Token(val=")", type=TokenType.rparen))
-            case "+" | "-" | "*" | "/" | "^" | "mod" as elm:
-                res.append(Token(elm, type=TokenType.op))
-            case elm if isinstance(elm, int):
-                res.append(Token(val=elm, type=TokenType.integer))
-            case elm if isinstance(elm, float):
-                res.append(Token(elm, type=TokenType.float))
-            case elm:
-                res.append(Token(elm, type=TokenType.function))
-
+                token = Token(exp, TokenType.rparen)
+            case "+" | "-" | "*" | "/" | "^" | "mod":
+                token = Token(exp, TokenType.op)
+            case _:
+                try:
+                    token = Token(int(exp), TokenType.integer)
+                except ValueError:
+                    try:
+                        token = Token(float(exp), TokenType.float)
+                    except ValueError:
+                        token = Token(exp, TokenType.function)
+        res.append(token)
     return res
 
 
-def read(arg: str) -> List[Token]:
+def read(arg: str) -> list[Token]:
     return parse(tokenize(arg))
 
 
-def convert(exps: List[Token], ops: List[Op] = global_op) -> List[Token]:
-    """Convert infix notation to reverse polish notation."""
+def convert(exps: list[Token], ops: Mapping[str, Op] = global_op) -> list[Token]:
+    """Convert infix notation to reverse Polish notation."""
+    res: list[Token] = []
+    stack: list[Token] = []
+    expecting_operand = True
+    depth = 0
 
-    res: List[Token] = []
-    stack: List[Token] = []
-
-    itr = iter(exps)
-    while exp := next(itr, None):
-        match exp:
-            case Token(val=_, type=TokenType.integer) as elm:
-                res.append(elm)
-            case Token(val=_, type=TokenType.float) as elm:
-                res.append(elm)
-            case Token(val=_, type=TokenType.function) as elm:
-                stack.append(elm)
-            case Token(val=o1, type=TokenType.op) as o1_token:
-                o2_token = stack[-1] if stack else None
-                if o2_token and o2_token.type == TokenType.op:
-                    o2 = o2_token.val
-                    o1_op = ops[o1]
-                    o2_op = ops[o2]
-                    while o1_op.priority < o2_op.priority or (
-                        o1_op.connectivity == ConnectivityType.left and o1_op.priority <= o2_op.priority
-                    ):
-                        res.append(stack.pop())
-                        if stack:
-                            o2_token = stack[-1]
-                            o2 = o2_token.val
-                            o2_op = ops[o2]
-                        else:
-                            break
-
-                stack.append(o1_token)
-            case Token(val=_, type=TokenType.lparen) as elm:
-                stack.append(elm)
-            case Token(val=_, type=TokenType.rparen) as elm:
+    for exp in exps:
+        match exp.type:
+            case TokenType.integer | TokenType.float:
+                if not expecting_operand:
+                    raise ValueError(f"Missing operator before {exp.val!r}")
+                res.append(exp)
+                expecting_operand = False
+            case TokenType.lparen:
+                if not expecting_operand:
+                    raise ValueError("Missing operator before '('")
+                stack.append(exp)
+                depth += 1
+            case TokenType.rparen:
+                if depth == 0:
+                    raise ValueError("Unmatched ')'")
+                if expecting_operand:
+                    raise ValueError("Expected an operand before ')'")
                 while stack[-1].type != TokenType.lparen:
                     res.append(stack.pop())
-
-                stack.pop()  # discard lparen
+                stack.pop()
+                depth -= 1
+            case TokenType.op:
+                if expecting_operand:
+                    if exp.val not in _UNARY_OPS:
+                        raise ValueError(f"Expected an operand before {exp.val!r}")
+                    # A prefix sign starts the operand and never pops a pending power operator.
+                    stack.append(Token(exp.val, TokenType.unary))
+                    continue
+                if exp.val not in ops:
+                    raise ValueError(f"Unknown operator: {exp.val!r}")
+                incoming = ops[exp.val]
+                while stack and stack[-1].type != TokenType.lparen:
+                    top = stack[-1]
+                    priority = _UNARY_PRIORITY if top.type == TokenType.unary else ops[top.val].priority
+                    if priority < incoming.priority or (
+                        priority == incoming.priority and incoming.connectivity == ConnectivityType.right
+                    ):
+                        break
+                    res.append(stack.pop())
+                stack.append(exp)
+                expecting_operand = True
             case _:
-                raise Exception("unknown token")
+                raise ValueError(f"Unknown token: {exp.val!r}")
 
-    while stack != []:
-        res.append(stack.pop())
+    if depth:
+        raise ValueError("Unmatched '('")
+    if expecting_operand and (res or stack):
+        raise ValueError("Expression ends before an operand")
 
+    res.extend(reversed(stack))
     return res
 
 
-def eval(exps: List[Token], ops: List[Op] = global_op) -> Optional[Token]:
-    """Eval infix notation tokens."""
-
+def eval(exps: list[Token], ops: Mapping[str, Op] = global_op, *, trace: bool = True) -> Token | None:
+    """Evaluate infix tokens, optionally omitting the calculation trace."""
     if not exps:
         return None
 
     converted_exps = convert(exps, ops)
 
-    print_tokens(exps, " input>     ")
-    print_tokens(converted_exps, " converted> ")
+    if trace:
+        print_tokens(exps, " input>     ")
+        print_tokens(converted_exps, " converted> ")
 
-    stack = []
+    stack: list[Token] = []
     for exp in converted_exps:
-        print_tokens(stack, " processing... ")
-        match exp:
-            case Token(val=_, type=TokenType.integer) | Token(val=_, type=TokenType.float) as elm:
-                stack.append(elm)
-            case Token(val=o, type=TokenType.op) as o_token:
-                print_tokens(stack + [o_token], " processing... ")
+        if trace:
+            print_tokens(stack, " processing... ")
+        if exp.type in (TokenType.integer, TokenType.float):
+            stack.append(exp)
+            continue
 
-                o_op = ops[o]
-                b = stack.pop().val
-                a = stack.pop().val
+        if trace:
+            print_tokens(stack + [exp], " processing... ")
+        right = stack.pop().val
+        if exp.type == TokenType.unary:
+            result = _UNARY_OPS[exp.val](right)
+        else:
+            left = stack.pop().val
+            result = ops[exp.val].cell(left, right)
 
-                match o_op.cell(a, b):
-                    case elm if isinstance(elm, int):
-                        stack.append(Token(val=elm, type=TokenType.integer))
-                    case elm if isinstance(elm, float):
-                        stack.append(Token(val=elm, type=TokenType.float))
-                    case elm:
-                        raise Exception(f"return value should be int or float: {elm}")
-
-    if len(stack) != 1:
-        raise Exception(f"final stack has more than one tokens: {stack}")
+        if isinstance(result, int):
+            stack.append(Token(result, TokenType.integer))
+        elif isinstance(result, float):
+            stack.append(Token(result, TokenType.float))
+        else:
+            raise ValueError(f"Result is not a real number: {result}")
 
     return stack[0]
 
 
-def cay_print(exp: Optional[Token]) -> None:
+def cay_print(exp: Token | None) -> None:
     if exp:
         print(exp.val)
 
 
 if __name__ == "__main__":
-    while True:
-        print("cay> ", end="")
-        exps = read(input())
-        print(exps)
-        import pprint
+    import pprint
 
+    while True:
+        try:
+            exps = read(input("cay> "))
+        except EOFError:
+            print()
+            break
+        print(exps)
         pprint.pprint(convert(exps))
         print(eval(exps))
