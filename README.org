@@ -1,112 +1,48 @@
 #+author: conao3
-#+date: <2020-03-20 Fri>
 
-[[https://github.com/conao3/cay][https://raw.githubusercontent.com/conao3/files/master/blob/headers/png/cay.png]]
-[[https://github.com/conao3/cay/blob/master/LICENSE][https://img.shields.io/github/license/conao3/cay.svg?style=flat-square]]
-[[https://github.com/conao3/cay/releases][https://img.shields.io/github/tag/conao3/cay.svg?style=flat-square]]
-[[https://github.com/conao3/cay/actions][https://img.shields.io/badge/patreon-become%20a%20patron-orange.svg?logo=patreon&style=flat-square]]
-[[https://twitter.com/conao_3][https://img.shields.io/badge/twitter-@conao__3-blue.svg?logo=twitter&style=flat-square]]
-[[https://conao3-support.slack.com/join/shared_invite/enQtNjUzMDMxODcyMjE1LWUwMjhiNTU3Yjk3ODIwNzAxMTgwOTkxNmJiN2M4OTZkMWY0NjI4ZTg4MTVlNzcwNDY2ZjVjYmRiZmJjZDU4MDE][https://img.shields.io/badge/chat-on_slack-blue.svg?logo=slack&style=flat-square]]
+#+html: <p align="center"><img src="https://raw.githubusercontent.com/conao3/files/master/blob/headers/png/cay.png" alt="cay: Interactive prefix-notation calculator in Python" width="880"></p>
+#+html: <p align="center"><strong>Interactive prefix-notation calculator in Python using the Shunting-yard algorithm</strong></p>
+#+html: <p align="center"><a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/cay" alt="License"></a> <a href="https://github.com/conao3/cay/releases"><img src="https://img.shields.io/github/v/tag/conao3/cay" alt="Latest tag"></a> <a href="https://github.com/conao3/cay/stargazers"><img src="https://img.shields.io/github/stars/conao3/cay?style=flat" alt="GitHub stars"></a></p>
+#+html: <p align="center"><a href="#installation">Installation</a> | <a href="#usage">Usage</a> | <a href="#capabilities">Capabilities</a> | <a href="#license">License</a></p>
+#+html: <h1>cay</h1>
 
-[[https://raw.githubusercontent.com/conao3/files/master/blob/cay/cay.png]]
+Evaluating math expressions from the command line with clear operator precedence and prefix-notation inspection often means opening a full programming REPL. =cay= is an interactive calculator written in Python that parses infix expressions using the Shunting-yard algorithm. Run it as an interactive prompt or evaluate single expressions directly from your shell.
 
-* Table of Contents
-- [[#description][Description]]
-- [[#requirements][Requirements]]
-- [[#install][Install]]
-- [[#usage][Usage]]
-- [[#development][Development]]
-- [[#information][Information]]
-  - [[#community][Community]]
-  - [[#contribution][Contribution]]
-  - [[#license][License]]
-  - [[#author][Author]]
+* Installation
 
-* Description
-Simple calculator implemented in Python.
+Install from PyPI:
 
-=CAY= comes from CAlculator in pYthon.
-
-* Requirements
-- Python 3.11 or later
-
-* Install
-You can install =cay= via =pip=.
-
-** Just pip
-#+begin_src sh
-pip install cay
-#+end_src
-
-** Virtualenv Python
-#+begin_src sh
-python3 -m venv .venv
-. .venv/bin/activate
+#+begin_src bash
 pip install cay
 #+end_src
 
 * Usage
-Run =cay= with no arguments to start the interactive calculator. It shows the
-calculation steps and the result. A blank line is ignored; press Ctrl-D to
-exit or Ctrl-C to interrupt.
 
-#+begin_src text
-$ cay
-cay> 1+2
- input>     1 + 2
- converted> 1 2 +
- processing...
- processing... 1
- processing... 1 2
- processing... 1 2 +
-3
+Launch the interactive REPL:
+
+#+begin_src bash
+cay
 #+end_src
 
-To get just the result, pass a single quoted expression. Use =--= before an
-expression that starts with =-= so it isn't interpreted as an option.
-Invalid expressions write an error to standard error and exit with status 1.
+Evaluate expressions directly from the command line:
 
-#+begin_src text
-$ cay '(1.5+2)*4'
-14.0
-$ cay -- '-2^2'
--4
+#+begin_src bash
+cay '(1.5+2)*4'
+# 14.0
+
+cay -- '-2^2'
+# -4
 #+end_src
 
-Expressions support integers, decimal numbers and scientific notation such
-as =1.5e-2=. Use parentheses to group terms. Operators, from highest to
-lowest precedence, are:
+Use =--= before expressions starting with a leading minus sign so the shell option parser passes the expression unchanged.
 
-- =^= (exponentiation, evaluated right to left)
-- Prefix =+= and =-= (so =-2^2= is =-(2^2)=, and =2^-3= is =0.125=)
-- =*= and =/=
-- =+=, =-=, and =mod= (evaluated left to right, as before)
+* Capabilities
 
-* Development
-This project uses [[https://github.com/python-poetry/poetry][Poetry]].
+- Converts infix expressions via the Shunting-yard algorithm.
+- Supports arithmetic operators: =+=, =-=, =*=, =/=, =mod=, and right-associative exponentiation =^=.
+- Handles unary signs (such as =-2^2=), nested parentheses, floating-point numbers, and scientific notation.
+- Works both as an interactive REPL and a single-shot CLI evaluator.
 
-#+begin_src sh
-poetry install
-poetry run cay '4^2'
-make test
-make lint
-#+end_src
+* License
 
-* Information
-** Reference
-This calculator uses the [[https://en.wikipedia.org/wiki/Shunting-yard_algorithm][Shunting-yard algorithm]].
-
-** Community
-All feedback and suggestions are welcome!
-
-You can use github issues, but you can also use [[https://conao3-support.slack.com/join/shared_invite/enQtNjUzMDMxODcyMjE1LWUwMjhiNTU3Yjk3ODIwNzAxMTgwOTkxNmJiN2M4OTZkMWY0NjI4ZTg4MTVlNzcwNDY2ZjVjYmRiZmJjZDU4MDE][Slack]]
-if you want a more casual conversation.
-
-** Contribution
-Pull requests are welcome!
-
-** License
-Licensed under the [[file:LICENSE][Apache License, Version 2.0]].
-
-** Author
-- Naoya Yamashita ([[https://github.com/conao3][conao3]])
+Licensed under the [[file:LICENSE][Apache License 2.0]]. Copyright (c) conao3.
